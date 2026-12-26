@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "ApplyFlow Mobile",
+  "short_name": "ApplyFlow",
+  "description": "Mobile job application tracker, JD resume PDF tailor, and daily auto-apply monitor for your.email@gmail.com.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#f7f6f2",
+  "theme_color": "#166534",
+  "categories": ["productivity", "business"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+.git/
+.gitignore
+.env*
+.cache/
+node_modules/.cache/
+*.log

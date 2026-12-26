@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#166534" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ApplyFlow" />
+  <title>ApplyFlow Mobile — Job Application Tracker</title>
+  <meta name="description" content="Track your automated job applications, inspect tailored PDF resumes, receive job alerts, and control daily applying on mobile." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="mobile-frame">
+    <!-- Mobile Top App Bar -->
+    <header class="app-header">
+      <div class="header-brand">
+        <span class="app-logo" aria-hidden="true">AF</span>
+        <div>
+          <h1>ApplyFlow</h1>
+          <span id="header-inbox-label" class="header-sub">your.email@gmail.com</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button id="btn-notify-bell" class="icon-btn" aria-label="Job Notifications" title="Job Notifications">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span id="notify-badge" class="dot-badge hidden"></span>
+        </button>
+        <button id="btn-auth" class="btn btn-sm btn-secondary">Sign in with Google</button>
+      </div>
+    </header>
+
+    <!-- 1-Tap Mobile Install Banner (shown in browser until installed on Home Screen) -->
+    <div id="install-app-banner" class="install-banner hidden">
+      <div>
+        <strong>Install ApplyFlow on your phone</strong>
+        <span id="install-banner-sub" class="install-sub">Add to Home Screen for full-screen app access.</span>
+      </div>
+      <div class="install-banner-btns">
+        <button id="btn-install-app" class="btn btn-sm btn-primary">Install App</button>
+        <button id="btn-dismiss-install" class="icon-btn" style="width:30px;height:30px;" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
+    <!-- Popup fallback banner (only shown inside embedded preview iframes or popup blocks) -->
+    <div id="popup-fallback-banner" class="alert-banner hidden" role="alert">
+      <span>Popup sign-in is blocked in embedded views.</span>
+      <a id="link-open-standalone" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">Open in Browser to Sign In</a>
+    </div>
+
+    <!-- Scrollable Screen Content -->
+    <main class="screen-body">
+
+      <!-- TAB 1: DAILY PROCESS & QUEUE -->
+      <section id="tab-queue" class="tab-screen active">
+        <!-- Instant Apply Bar (Gemini AI Vision / Screenshot OCR or Pasted Hiring Post Text) -->
+        <div class="card quick-apply-card">
+          <div class="card-head-row" style="margin-bottom:8px;">
+            <div>
+              <span class="eyebrow">AI INSTANT APPLY BAR</span>
+              <h2 style="margin:2px 0 0;font-size:15px;">Upload Screenshot or Paste Post</h2>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+              <button type="button" id="btn-qa-gemini-toggle" class="btn btn-sm btn-secondary">✨ Gemini AI</button>
+              <button type="button" id="btn-qa-upload" class="btn btn-sm btn-primary">📷 Screenshot</button>
+              <input id="qa-file-input" type="file" accept="image/*" class="hidden" />
+            </div>
+          </div>
+
+          <!-- Collapsible Gemini 4 AI Model & Key Drawer -->
+          <div id="qa-gemini-box" class="note-box hidden" style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <strong>✨ Gemini 4 AI (Resume, Mail &amp; Small-Detail Humanizer)</strong>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;font-size:12px;">Get Free Key ↗</a>
+            </div>
+            <p class="hint" style="margin:0 0 8px;">Uses <strong>Gemini 4 Helium</strong> (free &amp; fast) or flagship <strong>Neon / Carbon</strong> (paid) to analyze your resume, every small JD detail (CTC, notice period, subject line), mail drafts, follow-ups &amp; humanized replies.</p>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="select-gemini-model" style="font-size:11px;">Active AI Model</label>
+              <select id="select-gemini-model">
+                <option value="gemini-helium">Gemini 4 Helium (Recommended · Best Free &amp; Fast)</option>
+                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Free Tier · High Intelligence)</option>
+                <option value="gemini-4-neon">Gemini 4 Neon (Paid Tier · Deep Interactive Reasoning)</option>
+                <option value="gemini-4-carbon">Gemini 4 Carbon (Paid Tier · Strongest Flagship)</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash (High-Intelligence Flash)</option>
+              </select>
+            </div>
+            <div class="inline-form">
+              <input id="input-gemini-key" type="password" placeholder="Paste Gemini API key (AIza...) or leave blank to switch model" autocomplete="off" />
+              <button type="button" id="btn-save-gemini-key" class="btn btn-sm btn-primary">Save</button>
+            </div>
+          </div>
+
+          <div id="qa-ocr-preview" class="qa-ocr-preview hidden">
+            <img id="qa-thumb" class="qa-thumb" alt="Uploaded hiring post screenshot" />
+            <div class="qa-ocr-meta">
+              <strong id="qa-ocr-status">Reading screenshot...</strong>
+              <div class="progress-track" style="margin:6px 0 4px;">
+                <div id="qa-ocr-bar" class="progress-fill" style="width:15%"></div>
+              </div>
+              <button type="button" id="btn-qa-clear-img" class="qa-clear-link">Remove screenshot</button>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom:8px;">
+            <textarea id="qa-text-input" rows="3" placeholder="Paste any LinkedIn / WhatsApp hiring post text — or tap 📷 Screenshot above..."></textarea>
+          </div>
+
+          <div class="quick-actions" style="margin:0 0 8px;">
+            <button type="button" id="btn-qa-analyze" class="btn btn-secondary btn-block">✨ Analyze &amp; Draft Email with AI</button>
+          </div>
+
+          <!-- Editable AI-Extracted Fields & Email Draft Preview -->
+          <div id="qa-draft-preview" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-strong);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="eyebrow" style="margin:0;">AI EXTRACTED DRAFT PREVIEW</span>
+              <span id="qa-engine-badge" class="status-chip applied">Smart Parser</span>
+            </div>
+            <div class="field-row-2" style="margin-bottom:6px;">
+              <div class="field" style="margin:0;">
+                <label for="qa-role-input">Job Position</label>
+                <input id="qa-role-input" type="text" placeholder="e.g. BIW Fixture Design Engineer" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="qa-company-input">Company</label>
+                <input id="qa-company-input" type="text" placeholder="e.g. Praxien Tech Pvt. Ltd." />
+              </div>
+            </div>
+            <div class="field-row-2" style="margin-bottom:6px;">
+              <div class="field" style="margin:0;">
+                <label for="qa-hr-input">HR / Recruiter Name</label>
+                <input id="qa-hr-input" type="text" placeholder="e.g. Vishakha Tripathi" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="qa-email-input">Recruiter Email</label>
+                <input id="qa-email-input" type="email" placeholder="hr@company.com" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:6px;">
+              <label for="qa-subject-input">Email Subject</label>
+              <input id="qa-subject-input" type="text" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="qa-body-input">Draft Email Body (Editable)</label>
+              <textarea id="qa-body-input" rows="5"></textarea>
+            </div>
+          </div>
+
+          <div class="quick-actions" style="margin-top:4px;margin-bottom:0;">
+            <button type="button" id="btn-qa-draft" class="btn btn-secondary flex-1">Draft + Resume PDF</button>
+            <button type="button" id="btn-qa-send" class="btn btn-primary flex-1">Send Live + PDF</button>
+          </div>
+        </div>
+
+        <!-- Daily Progress Summary Card -->
+        <div class="hero-card">
+          <div class="hero-row">
+            <div>
+              <span class="eyebrow">TODAY'S APPLY PROGRESS</span>
+              <div class="hero-metric"><span id="stat-applied-today" class="mono">0</span> <span class="hero-of">/ <span id="stat-daily-cap">3</span></span></div>
+            </div>
+            <button id="btn-run-daily-now" class="btn btn-primary">Run Daily Cycle</button>
+          </div>
+          <div class="progress-track">
+            <div id="daily-progress-fill" class="progress-fill" style="width:0%"></div>
+          </div>
+          <div class="mini-stats">
+            <div><span>Pending</span><strong id="stat-pending">0</strong></div>
+            <div><span>Drafts</span><strong id="stat-drafts">0</strong></div>
+            <div><span>Applied</span><strong id="stat-applied-total">0</strong></div>
+            <div><span>Avg ATS</span><strong id="stat-avg-ats" class="mono">0%</strong></div>
+          </div>
+        </div>
+
+        <!-- Quick Actions Row -->
+        <div class="quick-actions">
+          <button id="btn-sync-inbox" class="btn btn-secondary flex-1">Sync Inbox</button>
+          <button id="btn-clean-spam" class="btn btn-secondary flex-1">Clean Queue</button>
+          <button id="btn-fresh-reset" class="btn btn-danger-ghost flex-1">Fresh Reset</button>
+        </div>
+
+        <!-- Status Filter Strip -->
+        <div class="pill-strip" role="tablist" aria-label="Filter applications">
+          <button class="filter-pill active" data-filter="all">All</button>
+          <button class="filter-pill" data-filter="pending_review">Pending</button>
+          <button class="filter-pill" data-filter="draft_created">Drafts</button>
+          <button class="filter-pill" data-filter="applied">Applied</button>
+          <button class="filter-pill" data-filter="skipped">Skipped</button>
+        </div>
+
+        <!-- Job Application Cards -->
+        <div id="mobile-job-list" class="card-stack"></div>
+      </section>
+
+      <!-- TAB 2: DISCOVER JOBS & TAILOR JD -->
+      <section id="tab-add" class="tab-screen">
+        <!-- 1. Option 3: Automated Public LinkedIn #hiring Web Search Plugin (Promoted to Top) -->
+        <div class="card quick-apply-card">
+          <div class="card-head-row">
+            <h2>Auto #hiring Web Search Plugin</h2>
+            <span id="search-plugin-badge" class="status-chip pending_review">Setup Key</span>
+          </div>
+          <p class="card-sub">Automatically searches public LinkedIn <code>#hiring</code> posts from the past 7 days across all 5 high-email-yield tracks, deep-extracts truncated recruiter emails, tailors your 2-page PDF, and drafts/applies daily — even if jobs never hit your inbox.</p>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="select-search-provider">Search Engine (Free Tier)</label>
+              <select id="select-search-provider">
+                <option value="serper">Serper.dev — Google (2,500 Free, No Card · Best)</option>
+                <option value="tavily">Tavily AI Search (1,000 Free/mo + Full Text)</option>
+                <option value="brave">Brave Search API</option>
+                <option value="serpapi">SerpAPI (Google Search)</option>
+                <option value="jsearch">JSearch (LinkedIn/Indeed API)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="input-search-apikey">API Key</label>
+              <input id="input-search-apikey" type="password" placeholder="Paste free API key" autocomplete="off" />
+            </div>
+          </div>
+          <p class="hint" style="margin:-4px 0 10px;">
+            Get a free key in 30 sec:
+            <a href="https://serper.dev" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;">Serper.dev (2,500 free, no card) ↗</a>
+            &nbsp;·&nbsp;
+            <a href="https://app.tavily.com" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;">Tavily (1,000/mo full text) ↗</a>
+          </p>
+          <div class="field">
+            <label for="select-search-track">High-Email-Yield Search Track</label>
+            <select id="select-search-track">
+              <option value="all">All 7 Smart Email-Yield Tracks (Recommended)</option>
+              <option value="semi">1. Semiconductor / ALD / PECVD / Vacuum + Email</option>
+              <option value="mech">2. Mechanical Design / SolidWorks / GD&amp;T + Email</option>
+              <option value="creo">3. Creo / #creomodeller / Fixture Design + Email</option>
+              <option value="npi">4. NPI / NPD / Supplier Dev / R&amp;D + Email</option>
+              <option value="procurement">5. Technical Procurement / Sourcing / Supply Chain + Email</option>
+              <option value="operations">6. Operations Manager / Process Improvement (India, UAE &amp; Global) + Email</option>
+              <option value="global">7. Europe / UAE / Global Relocation + Email</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="input-custom-search-query">Custom Search Query (optional — overrides track)</label>
+            <input id="input-custom-search-query" type="text" placeholder='Leave blank to use your selected high-email-yield track' />
+          </div>
+          <div class="quick-actions">
+            <button id="btn-save-search-plugin" class="btn btn-secondary flex-1">Save Key</button>
+            <button id="btn-run-web-scan" class="btn btn-primary flex-1">Scan &amp; Auto-Apply #hiring</button>
+          </div>
+          <div id="web-scan-result" class="alert-copy-row hidden" style="margin-top:8px;font-size:12px;"></div>
+        </div>
+
+        <!-- 2. Free Live ATS Radar -->
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Live Semiconductor &amp; Hardware Radar</h2>
+              <p class="card-sub">Scans 12 verified live company career boards (PsiQuantum, Lightmatter, IonQ, Tenstorrent, d-Matrix, Machina Labs, Formlabs, Figure AI, Zoox, Anduril, Rocket Lab, Vast) — 100% free, zero API keys.</p>
+            </div>
+          </div>
+          <button id="btn-scan-ats-radar" class="btn btn-secondary btn-block">Scan 12 Live Company Boards Now</button>
+          <div id="ats-board-chips" class="chip-wrap" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- 3. 1-Tap LinkedIn #hiring Past-Week Post Finder -->
+        <div class="card">
+          <h2>LinkedIn #hiring Posts (Past Week)</h2>
+          <p class="card-sub">Light, open 1-tap LinkedIn searches for the past 7 days sorted by newest posts. Screenshot or copy any post with a recruiter email and drop it into the AI Instant Apply Bar.</p>
+          <div id="linkedin-shortcuts-list" class="shortcut-stack"></div>
+        </div>
+
+        <!-- 3B. Boolean & International Job Searches (3-CV-Track Strategy) -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2>Boolean &amp; Global Job Searches</h2>
+            <span class="status-chip applied">3 CV Tracks</span>
+          </div>
+          <p class="card-sub"><strong>Daily Split:</strong> 50% Semiconductor Equip · 25% Mechanical R&amp;D/NPD · 15% NPI/Supplier · 10% Adjacent (2–5 yrs, Europe/Asia). ApplyFlow auto-selects the matching CV track and filters out Field Service / Maintenance / Process-only roles.</p>
+          <div id="boolean-searches-list" class="shortcut-stack"></div>
+        </div>
+
+        <!-- 3C. 19 Target Semiconductor & Vacuum Employers -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2>19 Target Semiconductor &amp; Vacuum OEMs</h2>
+            <span class="status-chip draft_created">Direct Portals</span>
+          </div>
+          <p class="card-sub">Check 5 direct career portals daily alongside LinkedIn — Applied Materials, Lam Research, ASM, TEL, KLA, MKS, Edwards, VAT, AIXTRON, Beneq &amp; more.</p>
+          <div id="target-companies-list" class="shortcut-stack"></div>
+        </div>
+
+        <!-- 4. Paste & Tailor JD -->
+        <div class="card">
+          <h2>Paste Any JD → Rebuild Resume &amp; Validate (&gt; 92 ATS)</h2>
+          <p class="card-sub">Paste <strong>any</strong> Job Description or LinkedIn <code>#hiring</code> post. Both Master Resumes are used purely as factual reference while ApplyFlow dynamically rebuilds your <strong>entire resume</strong> around the JD, auto-iterates until <strong>ATS &gt; 92 (≥ 93%)</strong>, and exports <code>Candidate_Resume.pdf</code>.</p>
+          <form id="form-paste-jd">
+            <div class="field">
+              <label for="jd-title">Role Title (auto-detected if blank)</label>
+              <input id="jd-title" type="text" placeholder="e.g. Assistant Operations Manager, Sourcing Lead, Project Manager, Mechanical Engineer" />
+            </div>
+            <div class="field-row-2">
+              <div class="field">
+                <label for="jd-company">Company (optional)</label>
+                <input id="jd-company" type="text" placeholder="e.g. Applied Materials" />
+              </div>
+              <div class="field">
+                <label for="jd-email">Recruiter Email (optional — zero draft if blank)</label>
+                <input id="jd-email" type="email" placeholder="hr@company.com" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="jd-url">Job / Post URL (optional)</label>
+              <input id="jd-url" type="url" placeholder="https://www.linkedin.com/posts/..." />
+            </div>
+            <div class="field">
+              <label for="jd-text">Job Description or LinkedIn Post *</label>
+              <textarea id="jd-text" rows="6" required placeholder="Paste ANY Job Description or LinkedIn #hiring post here..."></textarea>
+            </div>
+            <div class="field">
+              <label for="jd-resume-profile">Resume Generation Mode</label>
+              <select id="jd-resume-profile">
+                <option value="auto">✨ Universal JD-First (Build Around JD · Both Masters as Reference)</option>
+                <option value="design">Lock Reference: Engineering Design Master</option>
+                <option value="procurement">Lock Reference: Technical Procurement &amp; Operations Master</option>
+              </select>
+            </div>
+            <label class="toggle-row" style="margin-bottom:10px;">
+              <input id="jd-auto-apply" type="checkbox" checked />
+              <span>If a recruiter email is found, immediately apply/draft using my Delivery Mode</span>
+            </label>
+            <button id="btn-submit-jd" type="submit" class="btn btn-primary btn-block">✨ Rebuild Entire Resume for JD &amp; Validate (&gt; 92 ATS)</button>
+          </form>
+        </div>
+
+        <!-- 5. Free Google Alerts -> Inbox Automation -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2>15 Daily Google Alerts → Inbox</h2>
+            <a href="https://www.google.com/alerts" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">Open Alerts ↗</a>
+          </div>
+          <p class="card-sub">Set each alert at <a href="https://www.google.com/alerts" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;">google.com/alerts</a> to: <strong>At most once a day · Automatic · English · Any region · All results · Deliver to Gmail</strong> (<code>your.email@gmail.com</code>). ApplyFlow auto-reads them daily.</p>
+          <div id="google-alerts-list" class="shortcut-stack"></div>
+        </div>
+
+        <!-- 6. 16 LinkedIn Hashtags to Follow -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2>16 LinkedIn Hashtags to Follow</h2>
+            <button id="btn-copy-all-hashtags" type="button" class="btn btn-sm btn-secondary">Copy All 16</button>
+          </div>
+          <p class="card-sub">Tap any hashtag below to open it on LinkedIn and tap <strong>Follow</strong> so hiring posts show up in your feed daily.</p>
+          <div id="linkedin-hashtags-chips" class="chip-wrap"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: LIVE PROCESS & NOTIFY AI FEED -->
+      <section id="tab-process" class="tab-screen">
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Auto Follow-Ups (Day 3 &amp; Day 7)</h2>
+              <p class="card-sub">Automatically replies in the same Gmail thread after every sent email &amp; stops immediately if the recruiter replies.</p>
+            </div>
+            <span id="fu-status-badge" class="status-chip applied">Active</span>
+          </div>
+
+          <div class="stats-row" style="margin:10px 0;">
+            <div class="stat-pill"><span id="fu-stat-scheduled" class="mono">0</span><small>Scheduled</small></div>
+            <div class="stat-pill"><span id="fu-stat-replied" class="mono">0</span><small>Replied ✓</small></div>
+            <div class="stat-pill"><span id="fu-stat-sent" class="mono">0</span><small>Sent</small></div>
+          </div>
+
+          <div class="quick-actions" style="margin-bottom:10px;">
+            <button id="btn-process-followups" type="button" class="btn btn-primary flex-1">Check Replies &amp; Send Due</button>
+            <button id="btn-refresh-followups" type="button" class="btn btn-secondary">Refresh</button>
+          </div>
+
+          <div id="followups-list" class="card-stack"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>📩 Recruiter Replies Inbox</h2>
+              <p class="card-sub">Live human replies from recruiters in <code>your.email@gmail.com</code> — tap any reply to draft a humanized Gemini 4 response in 1 tap.</p>
+            </div>
+            <button id="btn-load-replies" type="button" class="btn btn-sm btn-primary">Check Replies</button>
+          </div>
+          <div id="replies-list" class="card-stack" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card" id="card-humanize-reply">
+          <div class="card-head-row">
+            <div>
+              <h2>✨ AI Humanized Reply Analyzer</h2>
+              <p class="card-sub">Paste any recruiter email/message or upload a 📷 screenshot — Gemini 4 analyzes your resume + every small detail (CTC, notice, location, timing) and writes a natural human reply.</p>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+              <span id="hr-model-badge" class="status-chip applied">Gemini 4</span>
+              <button id="btn-hr-upload" type="button" class="btn btn-sm btn-secondary">📷 Shot</button>
+              <input id="hr-file-input" type="file" accept="image/*" class="hidden" />
+            </div>
+          </div>
+
+          <div id="hr-img-preview" class="qa-ocr-preview hidden" style="margin-top:8px;">
+            <img id="hr-thumb" class="qa-thumb" alt="Recruiter message screenshot" />
+            <div class="qa-ocr-meta">
+              <strong id="hr-img-status">Screenshot attached — Gemini 4 Vision will read it directly!</strong>
+              <button type="button" id="btn-hr-clear-img" class="qa-clear-link">Remove screenshot</button>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:8px;">
+            <label for="hr-job-select">Link to Application (optional — loads tailored resume &amp; JD)</label>
+            <select id="hr-job-select">
+              <option value="">General (Use Master Resumes + Screening Details)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hr-recruiter-msg">Recruiter Message / Email (or paste your draft to humanize)</label>
+            <textarea id="hr-recruiter-msg" rows="4" placeholder="Paste the recruiter's email, WhatsApp/LinkedIn reply, or upload a 📷 screenshot above..."></textarea>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="hr-intent">Your Note (optional)</label>
+              <input id="hr-intent" type="text" placeholder="e.g. Free tomorrow 3 PM, open to relocate" />
+            </div>
+            <div class="field">
+              <label for="hr-tone">Tone</label>
+              <select id="hr-tone">
+                <option value="warm_professional">Warm &amp; Human</option>
+                <option value="concise_direct">Short &amp; Direct</option>
+                <option value="confident_executive">Confident Senior</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-hr-generate" type="button" class="btn btn-primary btn-block">✨ Analyze Small Details &amp; Write Humanized Reply</button>
+
+          <div id="hr-result-box" class="hidden" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border-strong);">
+            <div class="changes-panel" style="margin-bottom:10px;">
+              <span class="eyebrow">SMALL DETAILS SPOTTED &amp; RESUME CHECK</span>
+              <ul id="hr-details-list"></ul>
+            </div>
+            <div class="field-row-2">
+              <div class="field">
+                <label for="hr-reply-to">Recruiter Email (optional)</label>
+                <input id="hr-reply-to" type="email" placeholder="recruiter@company.com" />
+              </div>
+              <div class="field">
+                <label for="hr-reply-subject">Reply Subject</label>
+                <input id="hr-reply-subject" type="text" placeholder="Re: ..." />
+              </div>
+            </div>
+            <div class="field">
+              <label for="hr-reply-body">Humanized Reply (Editable)</label>
+              <textarea id="hr-reply-body" rows="6"></textarea>
+            </div>
+            <div class="quick-actions" style="margin-bottom:0;">
+              <button id="btn-hr-copy" type="button" class="btn btn-sm btn-secondary">Copy</button>
+              <button id="btn-hr-draft" type="button" class="btn btn-sm btn-secondary flex-1">Save Draft</button>
+              <button id="btn-hr-send" type="button" class="btn btn-sm btn-primary flex-1">Send Live</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="analytics-card">
+          <div class="card-head-row">
+            <div>
+              <h2>📊 Performance &amp; Reply Analytics</h2>
+              <p class="card-sub">Track which resume track &amp; follow-up stage gets the highest recruiter callbacks.</p>
+            </div>
+            <button id="btn-refresh-analytics" type="button" class="btn btn-sm btn-secondary">Refresh</button>
+          </div>
+          <div class="stats-row" style="margin:10px 0;">
+            <div class="stat-pill"><span id="an-reply-rate" class="mono">0%</span><small>Reply Rate</small></div>
+            <div class="stat-pill"><span id="an-avg-ats" class="mono">0%</span><small>Avg ATS</small></div>
+            <div class="stat-pill"><span id="an-total-applied" class="mono">0</span><small>Applied</small></div>
+          </div>
+          <div id="analytics-tracks" class="card-stack"></div>
+          <p id="analytics-stages" class="hint" style="margin:8px 0 0;"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Process &amp; Job Notifications</h2>
+              <p class="card-sub">Live timeline of every inbox check, JD tailor, PDF build, sent email, and follow-up.</p>
+            </div>
+            <button id="btn-enable-phone-alerts" class="btn btn-sm btn-primary">Enable Alerts</button>
+          </div>
+
+          <div class="notify-ai-box">
+            <label for="input-notify-webhook"><strong>Notify AI / Mobile Push Webhook (optional)</strong></label>
+            <p class="hint">Paste an <code>ntfy.sh/your-topic</code> URL or Notify AI webhook to get instant phone push alerts whenever a new job is tailored, applied, or followed up.</p>
+            <div class="inline-form">
+              <input id="input-notify-webhook" type="url" placeholder="https://ntfy.sh/your-jobs" />
+              <button id="btn-save-notify" class="btn btn-secondary">Save</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="process-timeline" class="card-stack"></div>
+      </section>
+
+      <!-- TAB 4: MASTER RESUMES (ENGINEERING DESIGN + TECHNICAL PROCUREMENT) -->
+      <section id="tab-resume" class="tab-screen">
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2>Master Resumes (2 Tracks)</h2>
+              <p class="card-sub">Auto-selected per JD — always exported as <code>Candidate_Resume.pdf</code>.</p>
+            </div>
+            <button id="btn-preview-master-pdf" class="btn btn-sm btn-primary">Open PDF ↗</button>
+          </div>
+
+          <div class="pill-strip" role="tablist" aria-label="Select master resume track" style="margin-bottom:10px;">
+            <button type="button" class="filter-pill active master-track-pill" data-master-track="design">1. Engineering Design</button>
+            <button type="button" class="filter-pill master-track-pill" data-master-track="procurement">2. Technical Procurement</button>
+          </div>
+
+          <div class="field">
+            <label for="mr-name">Full Name</label>
+            <input id="mr-name" type="text" />
+          </div>
+          <div class="field">
+            <label for="mr-headline">Headline</label>
+            <input id="mr-headline" type="text" />
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="mr-email">Application Email</label>
+              <input id="mr-email" type="email" />
+            </div>
+            <div class="field">
+              <label for="mr-phone">Phone</label>
+              <input id="mr-phone" type="text" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="mr-linkedin">LinkedIn URL</label>
+            <input id="mr-linkedin" type="url" />
+          </div>
+          <div class="field">
+            <label for="mr-summary">Professional Summary</label>
+            <textarea id="mr-summary" rows="5"></textarea>
+          </div>
+          <div class="quick-actions" style="margin-bottom:0;">
+            <button id="btn-save-resume" class="btn btn-primary flex-1">Save Master Resume</button>
+            <button id="btn-upgrade-master-90" type="button" class="btn btn-secondary flex-1">Upgrade to 90+ ATS Format</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Easy Apply Screening Answers</h2>
+          <p class="card-sub">Save once — tap any chip on a job card to 1-tap copy into LinkedIn / Indeed Easy Apply forms in seconds.</p>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="sc-exp">Total Experience (Years)</label>
+              <input id="sc-exp" type="text" placeholder="3.8" />
+            </div>
+            <div class="field">
+              <label for="sc-notice">Notice Period</label>
+              <input id="sc-notice" type="text" placeholder="60 Days" />
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="sc-current-ctc">Current CTC</label>
+              <input id="sc-current-ctc" type="text" placeholder="8 LPA" />
+            </div>
+            <div class="field">
+              <label for="sc-expected-ctc">Expected CTC</label>
+              <input id="sc-expected-ctc" type="text" placeholder="13 - 14 LPA" />
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="sc-current-location">Current Location</label>
+              <input id="sc-current-location" type="text" placeholder="Bengaluru, India" />
+            </div>
+            <div class="field">
+              <label for="sc-locations">Relocation / Preferred</label>
+              <input id="sc-locations" type="text" placeholder="Bengaluru, Bengaluru, Chennai, Hyderabad, Pune (Open to Relocate)" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="sc-cad-summary">CAD / Creo / Semiconductor Summary</label>
+            <textarea id="sc-cad-summary" rows="3"></textarea>
+          </div>
+          <button id="btn-save-screening" class="btn btn-secondary btn-block">Save Easy Apply Answers</button>
+        </div>
+
+        <div id="resume-preview-card" class="card resume-paper"></div>
+      </section>
+
+      <!-- TAB 5: INBOX & DAILY AUTOMATION RULES -->
+      <section id="tab-inbox" class="tab-screen">
+        <div class="card">
+          <div class="card-head-row">
+            <h2>Dedicated Job Inbox</h2>
+            <span id="inbox-status-badge" class="status-chip pending_review">Not Connected</span>
+          </div>
+          <p class="card-sub">All job alerts, outgoing applications, and hiring-team replies run exclusively through your dedicated job-search Gmail ID.</p>
+
+          <div class="field">
+            <label for="set-inbox-email">Dedicated Job Application Gmail ID</label>
+            <input id="set-inbox-email" type="email" value="your.email@gmail.com" />
+          </div>
+          <div class="field">
+            <label for="set-app-password">16-Character Gmail App Password</label>
+            <input id="set-app-password" type="password" placeholder="xxxx xxxx xxxx xxxx" autocomplete="off" />
+            <p class="hint">On your.email@gmail.com → Google Account → Security → 2-Step Verification → App passwords.</p>
+          </div>
+
+          <div class="quick-actions">
+            <button id="btn-connect-inbox" class="btn btn-primary flex-1">Connect Inbox</button>
+            <button id="btn-disconnect-inbox" class="btn btn-danger-ghost hidden">Disconnect</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Continuous Daily Rules</h2>
+          <div class="field">
+            <label for="set-apply-mode">Delivery Mode</label>
+            <select id="set-apply-mode">
+              <option value="dry_run">Safe Dry-Run (Simulate Only)</option>
+              <option value="draft">Save Gmail Draft (Review in Gmail)</option>
+              <option value="send">Live Send (Direct from your.email@gmail.com)</option>
+            </select>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="set-daily-limit">Daily Apply Cap</label>
+              <input id="set-daily-limit" type="number" min="1" max="200" value="3" />
+            </div>
+            <div class="field">
+              <label for="set-min-score">Min ATS Gate (Resume Worded &gt; 92 / ≥ 93)</label>
+              <input id="set-min-score" type="number" min="0" max="100" value="93" />
+            </div>
+          </div>
+          <label class="toggle-row">
+            <input id="set-auto-apply" type="checkbox" />
+            <span>Enable continuous daily auto-applying up to daily cap</span>
+          </label>
+          <button id="btn-save-rules" class="btn btn-primary btn-block" style="margin-top:12px;">Save Daily Rules</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2>Automatic Follow-Up Rules</h2>
+            <span class="status-chip applied">Same Thread</span>
+          </div>
+          <p class="card-sub">Every time you send a live application email, ApplyFlow schedules polite follow-ups in the exact same Gmail thread and auto-stops if the recruiter replies.</p>
+          <label class="toggle-row" style="margin-bottom:10px;">
+            <input id="set-fu-enabled" type="checkbox" checked />
+            <span>Automatically send threaded follow-ups after every sent email</span>
+          </label>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="set-fu-day1">Follow-Up #1 (Days)</label>
+              <input id="set-fu-day1" type="number" min="1" max="30" value="3" />
+            </div>
+            <div class="field">
+              <label for="set-fu-day2">Follow-Up #2 (Days)</label>
+              <input id="set-fu-day2" type="number" min="2" max="60" value="7" />
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="field">
+              <label for="set-fu-steps">Max Follow-Ups</label>
+              <select id="set-fu-steps">
+                <option value="2" selected>2 Follow-Ups (Day 3 &amp; Day 7)</option>
+                <option value="1">1 Follow-Up Only</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-fu-mode">Follow-Up Delivery</label>
+              <select id="set-fu-mode">
+                <option value="send" selected>Live Threaded Reply</option>
+                <option value="draft">Save Gmail Draft First</option>
+              </select>
+            </div>
+          </div>
+          <button id="btn-save-fu-rules" type="button" class="btn btn-primary btn-block">Save Follow-Up Rules</button>
+          <div class="alert-copy-row" style="margin-top:12px;">
+            <div class="alert-copy-head" style="margin-bottom:4px;">
+              <strong style="font-size:12px;">24/7 Auto-Trigger Cron URL (Optional)</strong>
+              <button id="btn-copy-fu-cron" type="button" class="btn btn-sm btn-secondary">Copy URL</button>
+            </div>
+            <p class="hint" style="margin:0;">Follow-ups automatically check &amp; send whenever you open the app or run Daily Cycle. Paste this private URL in any free daily cron ping (e.g. cron-job.org) for 24/7 hands-free firing even when you don't open the app.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2>Active Target Roles</h2>
+            <span class="status-chip applied">4 Tiers · Global</span>
+          </div>
+          <p class="card-sub">Auto-scanning <strong>LinkedIn, Indeed, Naukri, Glassdoor, Google Alerts &amp; direct recruiter emails</strong> in <code>your.email@gmail.com</code> (avoiding Field Service, Maintenance &amp; Process-only roles):</p>
+          <div class="chip-wrap">
+            <span class="skill-chip hit">Semiconductor Equipment</span>
+            <span class="skill-chip hit">ALD / ALE / PECVD / CVD</span>
+            <span class="skill-chip hit">Vacuum &amp; Thin-Film</span>
+            <span class="skill-chip hit">ESC &amp; Chamber Hardware</span>
+            <span class="skill-chip hit">Mechanical R&amp;D / NPD</span>
+            <span class="skill-chip hit">Supplier Development / NPI</span>
+            <span class="skill-chip hit">Pneumatic &amp; Gas Delivery</span>
+            <span class="skill-chip hit">DFM / DFA / GD&amp;T / CNC</span>
+            <span class="skill-chip hit">SolidWorks / Creo / ANSYS</span>
+            <span class="skill-chip hit">DE / NL / CH / SG / TW</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Install on Your Phone (PWA)</h2>
+          <p class="card-sub"><strong>Android (Chrome):</strong> Tap the menu (⋮) → <strong>Install app / Add to Home screen</strong>.<br/><strong>iPhone (Safari):</strong> Tap <strong>Share → Add to Home Screen</strong>.</p>
+        </div>
+      </section>
+
+      <!-- TAB 6: INTERACTIVE AI CONVERSATION STUDIO (GEMINI 4) -->
+      <section id="tab-ai" class="tab-screen">
+        <div class="card ai-studio-header-card">
+          <div class="card-head-row" style="margin-bottom:6px;">
+            <div>
+              <h2>✨ AI Conversation Studio</h2>
+              <p class="card-sub">Chat directly with Gemini 4 to alter your resume, rewrite mail drafts, or analyze &amp; humanize recruiter replies.</p>
+            </div>
+            <span id="ai-chat-model-badge" class="status-chip applied">Gemini 4</span>
+          </div>
+
+          <!-- Direct AI Gemini Links Bar -->
+          <div class="ai-direct-links">
+            <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary flex-1" style="text-align:center;">✨ Open Gemini AI ↗</a>
+            <button id="btn-ai-copy-open-gemini" type="button" class="btn btn-sm btn-secondary flex-1">📋 Copy Context + Gemini ↗</button>
+          </div>
+          <div class="ai-direct-links" style="margin-top:6px;">
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary flex-1" style="text-align:center;">🔑 Gemini API Key ↗</a>
+            <button id="btn-ai-toggle-key" type="button" class="btn btn-sm btn-secondary">Connect Key</button>
+            <button id="btn-ai-chat-clear" type="button" class="btn btn-sm btn-secondary">Clear Chat</button>
+          </div>
+
+          <div id="ai-chat-key-box" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-strong);">
+            <div class="inline-form">
+              <input id="ai-chat-key-input" type="password" placeholder="Paste Gemini API key (AIza...)" autocomplete="off" />
+              <button id="btn-ai-chat-save-key" type="button" class="btn btn-sm btn-primary">Save</button>
+            </div>
+          </div>
+
+          <!-- Active Context & Model Controls -->
+          <div class="field" style="margin-top:10px;margin-bottom:8px;">
+            <label for="ai-chat-context">Active Resume / Job Context (changes apply directly here)</label>
+            <select id="ai-chat-context">
+              <option value="master:design">Master Resume — Engineering Design &amp; Semiconductor</option>
+              <option value="master:procurement">Master Resume — Technical Procurement &amp; Operations</option>
+            </select>
+          </div>
+
+          <div class="field-row-2" style="margin-bottom:0;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="ai-chat-model">Gemini Model</label>
+              <select id="ai-chat-model">
+                <option value="gemini-helium">Gemini 4 Helium (Fastest)</option>
+                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                <option value="gemini-4-neon">Gemini 4 Neon</option>
+                <option value="gemini-4-carbon">Gemini 4 Carbon</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="ai-chat-tone">Reply Tone</label>
+              <select id="ai-chat-tone">
+                <option value="warm_professional">Warm &amp; Human</option>
+                <option value="concise_direct">Short &amp; Direct</option>
+                <option value="confident_executive">Confident Senior</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Multi-Turn Conversation Feed -->
+        <div id="ai-chat-messages" class="ai-chat-thread"></div>
+
+        <!-- Composer Card -->
+        <div class="card ai-composer-card">
+          <div class="ai-prompt-chips" id="ai-quick-prompts">
+            <button type="button" class="qf-chip" data-ai-prompt="Alter my resume summary, headline, and top bullets to strongly match this JD and boost ATS above 92%.">✨ Alter Resume</button>
+            <button type="button" class="qf-chip" data-ai-prompt="Rewrite and humanize my email draft so it sounds warm, concise, and includes every small detail requested in the JD.">✉️ Rewrite Mail</button>
+            <button type="button" class="qf-chip" data-ai-prompt="Analyze this recruiter message/screenshot closely for every small detail (CTC, notice period, location, timing) and write a natural humanized reply.">💬 Humanize Reply</button>
+            <button type="button" class="qf-chip" data-ai-prompt="Audit both my resume and mail draft against the JD and tell me any small mismatch or improvement needed.">🔍 Audit Details</button>
+          </div>
+
+          <div id="ai-chat-img-preview" class="qa-ocr-preview hidden" style="margin-top:8px;">
+            <img id="ai-chat-thumb" class="qa-thumb" alt="Attached screenshot" />
+            <div class="qa-ocr-meta">
+              <strong>Screenshot attached — Gemini 4 Vision will analyze it!</strong>
+              <button type="button" id="btn-ai-chat-clear-img" class="qa-clear-link">Remove</button>
+            </div>
+          </div>
+
+          <div class="ai-composer-row">
+            <button id="btn-ai-chat-shot" type="button" class="btn btn-sm btn-secondary" title="Attach screenshot">📷</button>
+            <input id="ai-chat-file" type="file" accept="image/*" class="hidden" />
+            <textarea id="ai-chat-input" rows="2" placeholder="Tell Gemini how to alter your resume, edit your mail draft, or paste a recruiter message..."></textarea>
+            <button id="btn-ai-chat-send" type="button" class="btn btn-primary ai-send-btn">Send ↑</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Mobile Tab Bar -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="bnav-btn active" data-tab="queue">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>
+        <span>Queue</span>
+      </button>
+      <button class="bnav-btn" data-tab="add">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>Discover</span>
+      </button>
+      <button class="bnav-btn" data-tab="ai">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg>
+        <span>AI Chat</span>
+      </button>
+      <button class="bnav-btn" data-tab="process">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span>Process</span>
+      </button>
+      <button class="bnav-btn" data-tab="resume">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+        <span>Resume</span>
+      </button>
+      <button class="bnav-btn" data-tab="inbox">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+        <span>Inbox</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Slide-Up Mobile Job Review Sheet -->
+  <div id="job-sheet-backdrop" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="sheet-title">Job Role</h2>
+          <p id="sheet-company" class="card-sub">Company · Location</p>
+        </div>
+        <button id="btn-close-sheet" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="sheet-scroll">
+        <div class="ats-banner">
+          <div>
+            <span class="eyebrow">ATS ALIGNMENT (GATE &gt; 92)</span>
+            <div class="mono ats-lift"><span id="sheet-before">0%</span> → <strong id="sheet-after">0%</strong></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="sheet-rw-gate-badge" class="status-chip applied">PASS ≥ 93</span>
+            <button id="btn-sheet-pdf" class="btn btn-sm btn-primary">Tailored PDF ↗</button>
+          </div>
+        </div>
+
+        <!-- Promoted to Top: 1-Tap Re-Tailor & Rebuild Bar (Immediately Visible!) -->
+        <div class="alert-copy-row" style="margin-bottom:10px;background:var(--accent-soft);border-color:rgba(15,118,110,0.25);">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">✨ Rebuild / Re-Tailor Resume Against JD (&gt; 92 ATS)</div>
+          <button id="btn-sheet-retailor" type="button" class="btn btn-primary btn-block" style="margin-bottom:6px;">🔄 Re-Tailor &amp; Rebuild Entire Resume (&gt; 92 ATS)</button>
+          <button id="btn-sheet-override-apply" type="button" class="btn btn-secondary btn-block hidden" style="margin-bottom:6px;border-color:var(--accent);color:var(--accent);font-weight:700;">✅ Approve &amp; Apply Anyway (Manual Override)</button>
+          <div class="quick-actions" style="margin:0;">
+            <button id="btn-sheet-use-design" type="button" class="btn btn-sm btn-secondary flex-1">Ref: Engineering Design</button>
+            <button id="btn-sheet-use-procurement" type="button" class="btn btn-sm btn-secondary flex-1">Ref: Procurement / Ops</button>
+          </div>
+        </div>
+
+        <!-- Promoted to Top: AI JD-vs-Resume Audit Panel -->
+        <div class="changes-panel" style="margin-bottom:12px;">
+          <span class="eyebrow">✨ AI JD-VS-RESUME AUDIT &amp; MODIFICATIONS</span>
+          <ul id="sheet-changes"></ul>
+        </div>
+
+        <div class="alert-copy-row" style="margin-bottom:12px;">
+          <div class="alert-copy-head" style="margin-bottom:6px;">
+            <strong style="font-size:12px;">Resume Worded ATS Check (&gt; 92 / ≥ 93 Required)</strong>
+            <a href="https://resumeworded.com/score" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">Verify on Resume Worded ↗</a>
+          </div>
+          <p class="hint" style="margin:0 0 6px;">Download <strong>Tailored PDF ↗</strong>, upload on <strong>resumeworded.com/score</strong>, and optionally save your live score below (blocks sending if ≤ 92).</p>
+          <div class="inline-form">
+            <input id="sheet-rw-score-input" type="number" min="0" max="100" placeholder="Enter Resume Worded score (e.g. 95)" />
+            <button id="btn-sheet-save-rw" type="button" class="btn btn-sm btn-primary">Save Score</button>
+          </div>
+        </div>
+
+        <div class="skill-block">
+          <span class="eyebrow">MATCHED SKILLS</span>
+          <div id="sheet-matched" class="chip-wrap"></div>
+        </div>
+        <div class="skill-block">
+          <span class="eyebrow">MISSING (NEVER FABRICATED)</span>
+          <div id="sheet-missing" class="chip-wrap"></div>
+        </div>
+
+        <!-- Shown ONLY when no recruiter email exists on this listing -->
+        <div id="sheet-no-email-banner" class="note-box hidden">
+          <strong>Portal-Only Job (No Recruiter Email)</strong><br />
+          No Gmail draft was created because this listing has no recruiter email. Use <strong>Tailored PDF ↗</strong> + <strong>Open Portal ↗</strong> below to apply, or add a recruiter email if you find one.
+          <div style="margin-top:8px;">
+            <button type="button" id="btn-sheet-add-email" class="btn btn-sm btn-secondary">+ Add Recruiter Email</button>
+          </div>
+        </div>
+
+        <div id="sheet-email-section">
+          <div class="field">
+            <div class="card-head-row" style="margin-bottom:4px;">
+              <label for="sheet-email" style="margin:0;">Recruiter / Company Career Email</label>
+              <button type="button" id="btn-sheet-find-email" class="btn btn-sm btn-secondary">Check Company Email</button>
+            </div>
+            <input id="sheet-email" type="email" placeholder="careers@company.com" />
+          </div>
+          <div class="field">
+            <label for="sheet-subject">Email Subject</label>
+            <input id="sheet-subject" type="text" />
+          </div>
+          <div class="field">
+            <div class="card-head-row" style="margin-bottom:4px;">
+              <label for="sheet-body" style="margin:0;">Application Email Body</label>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="btn-sheet-open-ai" class="btn btn-sm btn-secondary">💬 AI Chat</button>
+                <button type="button" id="btn-sheet-humanize" class="btn btn-sm btn-secondary">✨ Humanize</button>
+              </div>
+            </div>
+            <textarea id="sheet-body" rows="6"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="sheet-mode">Send Mode</label>
+            <select id="sheet-mode">
+              <option value="dry_run">Safe Dry-Run (Simulate)</option>
+              <option value="draft">Create Gmail Draft</option>
+              <option value="send">Send Live via your.email@gmail.com</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="sheet-status-note" class="note-box hidden"></div>
+
+        <!-- 1-Tap Quick-Fill Chips for Fast LinkedIn / Indeed Easy Apply & Portal Forms -->
+        <div class="quickfill-box">
+          <span class="eyebrow">1-TAP QUICK-FILL COPY (LINKEDIN / INDEED EASY APPLY)</span>
+          <div class="quickfill-grid">
+            <button type="button" id="btn-qf-email" class="qf-chip">Copy Email</button>
+            <button type="button" id="btn-qf-phone" class="qf-chip">Copy Phone</button>
+            <button type="button" id="btn-qf-linkedin" class="qf-chip">Copy LinkedIn</button>
+            <button type="button" id="btn-qf-exp-years" class="qf-chip">3.8y Exp</button>
+            <button type="button" id="btn-qf-notice" class="qf-chip">60d Notice</button>
+            <button type="button" id="btn-qf-curr-ctc" class="qf-chip">Curr: 8 LPA</button>
+            <button type="button" id="btn-qf-exp-ctc" class="qf-chip">Exp: 13–14 LPA</button>
+            <button type="button" id="btn-qf-curr-loc" class="qf-chip">Bengaluru, India</button>
+            <button type="button" id="btn-qf-locations" class="qf-chip">Relocation</button>
+            <button type="button" id="btn-qf-exp" class="qf-chip">CAD/Creo/Semi Pitch</button>
+            <button type="button" id="btn-qf-note" class="qf-chip">Outreach Msg</button>
+          </div>
+        </div>
+
+        <div class="sheet-actions">
+          <button id="btn-sheet-apply" class="btn btn-primary btn-block">Approve &amp; Apply with Tailored PDF</button>
+          <div class="quick-actions">
+            <a id="btn-sheet-portal" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary flex-1 hidden">Open Portal ↗</a>
+            <a id="btn-sheet-find-recruiter" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary flex-1">Find Recruiter ↗</a>
+          </div>
+          <div class="quick-actions">
+            <button id="btn-sheet-copy-cl" class="btn btn-secondary flex-1">Copy Cover Letter</button>
+            <button id="btn-sheet-mark-applied" class="btn btn-secondary flex-1">Mark Portal Applied</button>
+          </div>
+          <div class="quick-actions">
+            <button id="btn-sheet-skip" class="btn btn-danger-ghost flex-1">Skip Job</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

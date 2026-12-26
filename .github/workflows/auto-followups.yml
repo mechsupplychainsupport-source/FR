@@ -1,0 +1,32 @@
+name: ApplyFlow 24/7 Auto Follow-Ups
+
+on:
+  schedule:
+    # 9:30 AM IST (04:00 UTC) and 5:30 PM IST (12:00 UTC) daily
+    - cron: "0 4,12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run-followups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger ApplyFlow Auto Follow-Ups
+        env:
+          CRON_TOKEN: ${{ secrets.APPLYFLOW_CRON_TOKEN }}
+          APP_URL: ${{ secrets.APPLYFLOW_APP_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CRON_TOKEN" ] || [ -z "$APP_URL" ]; then
+            echo "Set APPLYFLOW_CRON_TOKEN and APPLYFLOW_APP_URL in GitHub Actions Secrets to enable 24/7 auto follow-ups."
+            exit 0
+          fi
+          RESP=$(curl -fsS --retry 2 --retry-delay 5 --max-time 120 \
+            -X POST "${APP_URL%/}/api/cron/process-all" \
+            -H "x-cron-token: ${CRON_TOKEN}" \
+            -H "Content-Type: application/json")
+          echo "ApplyFlow response: ${RESP}"
+          echo "$RESP" | grep -q '"ok":true'

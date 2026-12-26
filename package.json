@@ -1,0 +1,23 @@
+{
+  "name": "applyflow-mobile",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase": "^11.4.0",
+    "firebase-admin": "^13.1.0",
+    "imapflow": "^1.0.175",
+    "nodemailer": "^6.10.0",
+    "pdfkit": "^0.16.0"
+  },
+  "devDependencies": {
+    "tesseract.js": "^7.0.0",
+    "vite": "^6.2.0"
+  }
+}

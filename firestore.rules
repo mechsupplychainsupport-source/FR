@@ -1,0 +1,178 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection resumes (ID: userId) -> fields: ownerId (string, required, immutable, <= 128), contact (map, required, <= 12 keys), summary (string, required, <= 3000), skills (list, optional, <= 20), experience (list, optional, <= 25), projects (list, optional, <= 25), education (list, optional, <= 15), certifications (list, optional, <= 30), updatedAt (string, optional, <= 64)
+// - Collection jobs (ID: auto) -> fields: ownerId (string, required, immutable, <= 128), externalId (string, optional, <= 200), source (string, optional, <= 40), title (string, required, <= 200), company (string, required, <= 160), location (string, optional, <= 160), applyEmail (string, optional, <= 200), applyUrl (string, optional, <= 500), rawJd (string, required, <= 20000), matchedSkills (list, optional, <= 80), missingSkills (list, optional, <= 80), atsScoreBefore (number, optional, 0..100), atsScoreAfter (number, optional, 0..100), tailoredResume (map, optional, <= 12 keys), changesSummary (list, optional, <= 30), coverLetter (string, optional, <= 8000), emailSubject (string, optional, <= 240), emailBody (string, optional, <= 8000), tailorEngine (string, optional, <= 64), status (string, required, enum), statusNote (string, optional, <= 500), appliedDate (string, optional, <= 16), createdAt (string, optional, <= 64), updatedAt (string, optional, <= 64)
+// - Collection automationSettings (ID: userId) -> fields: ownerId (string, required, immutable, <= 128), targetEmail (string, required, valid email), imapConnected (bool, optional, server-managed), applyMode (string, required, enum dry_run|draft|send), dailyApplyLimit (number, required, 1..200), minMatchScore (number, optional, 0..100), autoApplyEnabled (bool, optional), autoTailorOnSync (bool, optional), notifyWebhookUrl (string, optional, empty or https URL <= 400), llmBaseUrl (string, optional, <= 300), llmModel (string, optional, <= 100), updatedAt (string, optional, <= 64)
+// - Collection activityLogs (ID: auto) -> server-written audit trail: ownerId (string), level (string), eventType (string), message (string), createdAt (string)
+// - Collection emailCredentials (ID: userId) -> server-only IMAP/SMTP credentials (completely denied from clients)
+//
+// Access Matrix:
+// - resumes/{resumeId}: get/delete -> owner (resumeId == uid); list -> owner (ownerId == uid); create/update -> owner with strict schema + immutable ownerId
+// - jobs/{jobId}: get/list -> owner (ownerId == uid); create -> server-only (Admin SDK); update -> owner (only status='skipped', statusNote, updatedAt); delete -> owner
+// - automationSettings/{settingsId}: get/delete -> owner (settingsId == uid); list -> owner (ownerId == uid); create/update -> owner with strict schema + immutable ownerId & server-only imapConnected
+// - activityLogs/{logId}: get/list -> owner (ownerId == uid); create/update/delete -> server-only (Admin SDK)
+// - emailCredentials/{credId}: read/write -> denied to all clients (Admin SDK server-only)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() <= 200 && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalList(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isOptionalHttpsUrl(data, field, maxLen) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() == 0)
+        || (data[field] is string && data[field].size() <= maxLen && data[field].matches("^https://.*"));
+    }
+
+    function isValidContact(contact) {
+      return contact is map
+        && contact.keys().hasAll(['full_name', 'email'])
+        && contact.keys().hasOnly(['full_name', 'headline', 'email', 'phone', 'location', 'linkedin', 'github', 'portfolio'])
+        && contact.full_name is string && contact.full_name.size() >= 1 && contact.full_name.size() <= 120
+        && isValidEmail(contact.email)
+        && isOptionalString(contact, 'headline', 240)
+        && isOptionalString(contact, 'phone', 40)
+        && isOptionalString(contact, 'location', 120)
+        && isOptionalString(contact, 'linkedin', 300)
+        && isOptionalString(contact, 'github', 300)
+        && isOptionalString(contact, 'portfolio', 300);
+    }
+
+    function isValidResume(data) {
+      return hasRequiredFields(['ownerId', 'contact', 'summary'])
+        && hasOnlyAllowedFields(['ownerId', 'contact', 'summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && isValidContact(data.contact)
+        && data.summary is string && data.summary.size() <= 3000
+        && isOptionalList(data, 'skills', 20)
+        && isOptionalList(data, 'experience', 25)
+        && isOptionalList(data, 'projects', 25)
+        && isOptionalList(data, 'education', 15)
+        && isOptionalList(data, 'certifications', 30)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidSettings(data) {
+      return hasRequiredFields(['ownerId', 'targetEmail', 'applyMode', 'dailyApplyLimit'])
+        && hasOnlyAllowedFields([
+          'ownerId', 'targetEmail', 'imapConnected', 'applyMode',
+          'dailyApplyLimit', 'minMatchScore', 'autoApplyEnabled',
+          'autoTailorOnSync', 'notifyWebhookUrl', 'llmBaseUrl',
+          'llmModel', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && isValidEmail(data.targetEmail)
+        && isOptionalBool(data, 'imapConnected')
+        && data.applyMode is string && data.applyMode in ['dry_run', 'draft', 'send']
+        && data.dailyApplyLimit is number && data.dailyApplyLimit >= 1 && data.dailyApplyLimit <= 200
+        && (!('minMatchScore' in data) || (data.minMatchScore is number && data.minMatchScore >= 0 && data.minMatchScore <= 100))
+        && isOptionalBool(data, 'autoApplyEnabled')
+        && isOptionalBool(data, 'autoTailorOnSync')
+        && isOptionalHttpsUrl(data, 'notifyWebhookUrl', 400)
+        && isOptionalString(data, 'llmBaseUrl', 300)
+        && isOptionalString(data, 'llmModel', 100)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidJobSkipUpdate(data) {
+      return hasRequiredFields(['ownerId', 'title', 'company', 'rawJd', 'status'])
+        && hasOnlyAllowedFields([
+          'ownerId', 'externalId', 'source', 'title', 'company', 'location',
+          'applyEmail', 'applyUrl', 'rawJd', 'matchedSkills', 'missingSkills',
+          'atsScoreBefore', 'atsScoreAfter', 'tailoredResume', 'changesSummary',
+          'coverLetter', 'emailSubject', 'emailBody', 'tailorEngine',
+          'status', 'statusNote', 'appliedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.status == 'skipped'
+        && isOptionalString(data, 'statusNote', 500)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    match /resumes/{resumeId} {
+      allow get, delete: if isOwner(resumeId);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(resumeId)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidResume(request.resource.data);
+      allow update: if isOwner(resumeId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidResume(request.resource.data);
+    }
+
+    match /jobs/{jobId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if false;
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged([
+          'ownerId', 'externalId', 'source', 'title', 'company', 'location',
+          'applyEmail', 'applyUrl', 'rawJd', 'matchedSkills', 'missingSkills',
+          'atsScoreBefore', 'atsScoreAfter', 'tailoredResume', 'changesSummary',
+          'coverLetter', 'emailSubject', 'emailBody', 'tailorEngine',
+          'appliedDate', 'createdAt'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusNote', 'updatedAt'])
+        && isValidJobSkipUpdate(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /automationSettings/{settingsId} {
+      allow get, delete: if isOwner(settingsId);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(settingsId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.get('imapConnected', false) == false
+        && isValidSettings(request.resource.data);
+      allow update: if isOwner(settingsId)
+        && areImmutableFieldsUnchanged(['ownerId', 'imapConnected'])
+        && isValidSettings(request.resource.data);
+    }
+
+    match /activityLogs/{logId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /emailCredentials/{credId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

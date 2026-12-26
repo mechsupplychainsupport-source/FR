@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "ResumeProfile": {
+      "title": "ResumeProfile",
+      "description": "User's structured Master Resume used as single source of truth for JD tailoring.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "contact": { "type": "object", "description": "Candidate contact details" },
+        "summary": { "type": "string", "description": "Professional summary", "maxLength": 3000 },
+        "skills": { "type": "array", "description": "Categorized technical skill lists" },
+        "experience": { "type": "array", "description": "Work experience entries" },
+        "projects": { "type": "array", "description": "Engineering focus areas and projects" },
+        "education": { "type": "array", "description": "Academic degrees" },
+        "certifications": { "type": "array", "description": "Certifications" },
+        "updatedAt": { "type": "string", "description": "ISO-8601 timestamp", "maxLength": 64 }
+      },
+      "required": ["ownerId", "contact", "summary"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Discovered or pasted job description with ATS score, tailored resume, cover letter, and delivery state.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "externalId": { "type": "string", "description": "Deduplication ID from inbox or sample alert", "maxLength": 200 },
+        "source": { "type": "string", "description": "Origin of the job (imap, manual, sample_inbox)", "maxLength": 40 },
+        "title": { "type": "string", "description": "Job title", "maxLength": 200 },
+        "company": { "type": "string", "description": "Employer name", "maxLength": 160 },
+        "location": { "type": "string", "description": "Job location", "maxLength": 160 },
+        "applyEmail": { "type": "string", "description": "Recruiter or apply email address", "maxLength": 200 },
+        "applyUrl": { "type": "string", "description": "External job portal URL", "maxLength": 500 },
+        "rawJd": { "type": "string", "description": "Full job description text", "maxLength": 20000 },
+        "matchedSkills": { "type": "array", "description": "Skills matched between JD and resume" },
+        "missingSkills": { "type": "array", "description": "JD skills not in master resume" },
+        "atsScoreBefore": { "type": "number", "description": "Baseline ATS score (0-100)" },
+        "atsScoreAfter": { "type": "number", "description": "Tailored ATS score (0-100)" },
+        "tailoredResume": { "type": "object", "description": "JD-tailored structured resume" },
+        "changesSummary": { "type": "array", "description": "Bullet summary of resume tailoring changes" },
+        "coverLetter": { "type": "string", "description": "Tailored cover letter", "maxLength": 8000 },
+        "emailSubject": { "type": "string", "description": "Application email subject", "maxLength": 240 },
+        "emailBody": { "type": "string", "description": "Application email body", "maxLength": 8000 },
+        "tailorEngine": { "type": "string", "description": "Tailoring engine used", "maxLength": 64 },
+        "status": {
+          "type": "string",
+          "description": "Current workflow status",
+          "pattern": "^(new|pending_review|draft_created|applied|autofill_ready|skipped|failed)$"
+        },
+        "statusNote": { "type": "string", "description": "Latest status detail", "maxLength": 500 },
+        "appliedDate": { "type": "string", "description": "UTC date YYYY-MM-DD when applied or drafted", "maxLength": 16 },
+        "createdAt": { "type": "string", "description": "ISO-8601 timestamp", "maxLength": 64 },
+        "updatedAt": { "type": "string", "description": "ISO-8601 timestamp", "maxLength": 64 }
+      },
+      "required": ["ownerId", "title", "company", "rawJd", "status"]
+    },
+    "AutomationSettings": {
+      "title": "AutomationSettings",
+      "description": "Per-user dedicated job-search email and daily continuous auto-apply preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "targetEmail": { "type": "string", "description": "Dedicated job application Gmail ID", "maxLength": 200 },
+        "imapConnected": { "type": "boolean", "description": "Whether dedicated inbox credentials are stored server-side" },
+        "applyMode": { "type": "string", "pattern": "^(dry_run|draft|send)$" },
+        "dailyApplyLimit": { "type": "number", "description": "Maximum daily applications (1-200)" },
+        "minMatchScore": { "type": "number", "description": "Minimum ATS score threshold (0-100)" },
+        "autoApplyEnabled": { "type": "boolean", "description": "Enable continuous daily auto-applying" },
+        "autoTailorOnSync": { "type": "boolean", "description": "Auto-tailor incoming jobs on sync" },
+        "notifyWebhookUrl": { "type": "string", "description": "Optional Notify AI or ntfy.sh mobile push webhook URL", "maxLength": 400 },
+        "llmBaseUrl": { "type": "string", "maxLength": 300 },
+        "llmModel": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "targetEmail", "applyMode", "dailyApplyLimit"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit trail of inbox syncs, resume tailoring runs, and submitted applications.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "level": { "type": "string", "pattern": "^(info|error)$" },
+        "eventType": { "type": "string", "maxLength": 64 },
+        "message": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "level", "eventType", "message", "createdAt"]
+    },
+    "EmailCredential": {
+      "title": "EmailCredential",
+      "description": "Server-only encrypted IMAP/SMTP credentials for the user's dedicated job-application inbox.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "emailAddress": { "type": "string", "maxLength": 200 },
+        "appPassword": { "type": "string", "maxLength": 200 },
+        "imapHost": { "type": "string", "maxLength": 120 },
+        "imapPort": { "type": "number" },
+        "smtpHost": { "type": "string", "maxLength": 120 },
+        "smtpPort": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "emailAddress", "appPassword"]
+    }
+  },
+  "firestore": {
+    "/resumes/{resumeId}": {
+      "schema": "ResumeProfile",
+      "description": "Per-user structured master resume (document ID = user UID)."
+    },
+    "/jobs/{jobId}": {
+      "schema": "JobApplication",
+      "description": "Per-user job application queue and tailored resume artifacts."
+    },
+    "/automationSettings/{settingsId}": {
+      "schema": "AutomationSettings",
+      "description": "Per-user inbox target and daily automation settings (document ID = user UID)."
+    },
+    "/activityLogs/{logId}": {
+      "schema": "ActivityLog",
+      "description": "Per-user chronological activity log."
+    },
+    "/emailCredentials/{credId}": {
+      "schema": "EmailCredential",
+      "description": "Server-only dedicated inbox credentials (blocked from client access via security rules)."
+    }
+  }
+}
